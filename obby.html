@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hard Obby</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#0b1020;
+  font-family:Arial;
+  color:white;
+  overflow:hidden;
+}
+button{cursor:pointer}
+
+#menu,#game,#win{
+  position:absolute; inset:0;
+  display:flex; justify-content:center; align-items:center;
+}
+
+#menu{
+  flex-direction:column;
+  background:linear-gradient(#1b2b44,#0b1020);
+}
+
+.stageBtn{
+  margin:8px;
+  padding:12px 30px;
+  font-size:18px;
+  border:none;
+  border-radius:10px;
+  background:#6cf;
+}
+
+#game{display:none; flex-direction:column}
+
+canvas{
+  background:linear-gradient(#87ceeb,#ccefff);
+  border-radius:12px;
+  box-shadow:0 20px 40px black;
+}
+
+#hud{
+  width:900px;
+  display:flex;
+  justify-content:space-between;
+  margin-bottom:5px;
+}
+
+#win{
+  display:none;
+  background:rgba(0,0,0,.7);
+  flex-direction:column;
+}
+
+#mobile{
+  position:absolute;
+  bottom:15px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:12px;
+}
+
+.mob{
+  width:60px;height:60px;
+  border-radius:50%;
+  border:none;
+  font-size:24px;
+  background:#ffffffaa;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h1>🟪 HARD OBBY</h1>
+  <button class="stageBtn" onclick="start(1)">Stage 1</button>
+  <button class="stageBtn" onclick="start(2)">Stage 2</button>
+  <button class="stageBtn" onclick="start(3)">Stage 3</button>
+</div>
+
+<div id="game">
+  <div id="hud">
+    <div>⏱ <span id="time">0.0</span>s</div>
+    <div>💀 <span id="deaths">0</span></div>
+    <button onclick="back()">⬅ Menu</button>
+  </div>
+  <canvas id="c" width="900" height="450"></canvas>
+</div>
+
+<div id="win">
+  <h1>🎉 STAGE CLEARED</h1>
+  <button onclick="back()">Back to Menu</button>
+</div>
+
+<div id="mobile">
+  <button class="mob" id="l">⬅</button>
+  <button class="mob" id="j">␣</button>
+  <button class="mob" id="r">➡</button>
+</div>
+
+<script>
+const menu=document.getElementById("menu");
+const game=document.getElementById("game");
+const win=document.getElementById("win");
+const canvas=document.getElementById("c");
+const ctx=canvas.getContext("2d");
+const timeEl=document.getElementById("time");
+const deathsEl=document.getElementById("deaths");
+
+let keys={},running=false,time=0,deaths=0,stage=1;
+
+document.onkeydown=e=>keys[e.code]=true;
+document.onkeyup=e=>keys[e.code]=false;
+
+l.ontouchstart=()=>keys.ArrowLeft=true;
+l.ontouchend=()=>keys.ArrowLeft=false;
+r.ontouchstart=()=>keys.ArrowRight=true;
+r.ontouchend=()=>keys.ArrowRight=false;
+j.ontouchstart=()=>keys.Space=true;
+j.ontouchend=()=>keys.Space=false;
+
+const player={
+  x:40,y:360,w:28,h:28,
+  vx:0,vy:0,onGround:false,platform:null
+};
+
+let platforms=[],finish={},lavaY=410;
+const spawn={x:40,y:360};
+
+function moving(x,y,w,h,spd,dir){
+  return {x,y,w,h,spd,dir,bx:x,by:y};
+}
+
+function buildStage(n){
+  platforms=[];
+  platforms.push({x:20,y:390,w:80,h:10}); // tiny safe spawn
+
+  if(n===1){
+    platforms.push(moving(160,320,110,14,2,"x"));
+    platforms.push(moving(350,260,110,14,2.4,"y"));
+    platforms.push(moving(540,210,110,14,2.8,"x"));
+    finish={x:780,y:160,w:35,h:35};
+  }
+
+  if(n===2){
+    platforms.push(moving(150,330,100,14,2.8,"x"));
+    platforms.push(moving(320,260,100,14,3.2,"y"));
+    platforms.push(moving(500,200,100,14,3.6,"x"));
+    platforms.push(moving(680,150,100,14,4,"y"));
+    finish={x:800,y:100,w:35,h:35};
+  }
+
+  if(n===3){
+    platforms.push(moving(130,340,90,14,3.4,"x"));
+    platforms.push(moving(280,270,90,14,3.8,"y"));
+    platforms.push(moving(430,210,90,14,4.2,"x"));
+    platforms.push(moving(580,170,90,14,4.6,"y"));
+    platforms.push(moving(730,130,90,14,5,"x"));
+    finish={x:820,y:90,w:35,h:35};
+  }
+}
+
+function start(n){
+  stage=n;
+  buildStage(n);
+  player.x=spawn.x; player.y=spawn.y;
+  player.vx=player.vy=0;
+  time=0; deaths=0;
+  running=true;
+  menu.style.display="none";
+  win.style.display="none";
+  game.style.display="flex";
+}
+
+function back(){
+  running=false;
+  menu.style.display="flex";
+  game.style.display="none";
+  win.style.display="none";
+}
+
+function die(){
+  deaths++;
+  deathsEl.textContent=deaths;
+  player.x=spawn.x;
+  player.y=spawn.y;
+  player.vx=player.vy=0;
+}
+
+function update(dt){
+  if(!running)return;
+  time+=dt; timeEl.textContent=time.toFixed(1);
+
+  if(keys.ArrowLeft) player.vx-=0.5;
+  if(keys.ArrowRight) player.vx+=0.5;
+  player.vx*=0.88;
+
+  if(keys.Space && player.onGround){
+    player.vy=-12;
+    player.onGround=false;
+  }
+
+  player.vy+=0.6;
+  player.x+=player.vx;
+  player.y+=player.vy;
+
+  player.onGround=false;
+  player.platform=null;
+
+  platforms.forEach(p=>{
+    if(p.spd){
+      if(p.dir==="x") p.x=p.bx+Math.sin(time*p.spd)*90;
+      else p.y=p.by+Math.sin(time*p.spd)*70;
+    }
+
+    if(player.x<p.x+p.w && player.x+player.w>p.x &&
+       player.y+player.h<=p.y+10 && player.y+player.h+player.vy>=p.y){
+      player.y=p.y-player.h;
+      player.vy=0;
+      player.onGround=true;
+      player.platform=p;
+    }
+  });
+
+  if(player.platform && player.platform.dir==="x"){
+    player.x+=Math.cos(time*player.platform.spd)*0.6;
+  }
+
+  if(player.y>lavaY) die();
+
+  if(player.x<finish.x+finish.w && player.x+player.w>finish.x &&
+     player.y<finish.y+finish.h && player.y+player.h>finish.y){
+    running=false;
+    win.style.display="flex";
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,900,450);
+
+  ctx.fillStyle="red";
+  ctx.fillRect(0,lavaY,900,50);
+
+  ctx.fillStyle="#555";
+  platforms.forEach(p=>ctx.fillRect(p.x,p.y,p.w,p.h));
+
+  ctx.fillStyle="lime";
+  ctx.fillRect(finish.x,finish.y,finish.w,finish.h);
+
+  ctx.fillStyle="blue";
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+}
+
+let last=0;
+function loop(t){
+  const dt=(t-last)/1000; last=t;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
